@@ -166,6 +166,22 @@ export default function Home() {
   };
 
   const nextOnboardingStep = async () => {
+    // Validation: Check if all fields in current step are filled
+    const currentStepData = ONBOARDING_STEPS[onboardingSubStep];
+    const missingFields = currentStepData.fields.filter(field => {
+      const val = formData[field.name];
+      return val === undefined || val === null || (typeof val === 'string' && val.trim() === '');
+    });
+
+    if (missingFields.length > 0) {
+      toast({
+        title: "Information Required",
+        description: "Please complete all fields in this section to provide a full bio-profile.",
+        variant: "destructive"
+      });
+      return;
+    }
+
     if (onboardingSubStep < ONBOARDING_STEPS.length - 1) {
       setOnboardingSubStep(onboardingSubStep + 1);
     } else {
