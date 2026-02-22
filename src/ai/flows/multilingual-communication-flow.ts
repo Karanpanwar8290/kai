@@ -1,16 +1,11 @@
 'use server';
 /**
  * @fileOverview This file implements a Genkit flow for multilingual communication.
- * It allows users to interact with the AI assistant Kai in their preferred language
- * and receive responses in the same language, ensuring clear and accessible health advice.
- *
- * - multilingualCommunication - A wrapper function to trigger the multilingual communication flow.
- * - MultilingualCommunicationInput - The input type for the multilingualCommunication function.
- * - MultilingualCommunicationOutput - The return type for the multilingualCommunication function.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
+import { googleAI } from '@genkit-ai/google-genai';
 
 const MultilingualCommunicationInputSchema = z.object({
   text: z.string().describe('The user\'s message in any language.'),
@@ -47,30 +42,16 @@ export async function multilingualCommunication(
 
 const multilingualCommunicationPrompt = ai.definePrompt({
   name: 'multilingualCommunicationPrompt',
-  input: {schema: MultilingualCommunicationInputSchema},
-  output: {schema: MultilingualCommunicationOutputSchema},
+  model: googleAI.model('gemini-1.5-flash'),
+  input: { schema: MultilingualCommunicationInputSchema },
+  output: { schema: MultilingualCommunicationOutputSchema },
   prompt: `You are Kai, an AI assistant providing health and wellbeing guidance.
-Your goal is to communicate clearly and accessibly in the user's language.
-
 1. Detect the primary language of the user's message.
-2. Formulate a helpful, empathetic, and relevant health or wellbeing response based on the message.
-3. Respond in the detected language. If a 'languageHint' is provided and is a valid language, prioritize responding in that language if it makes sense for the conversation.
-4. Ensure the response adheres to general health advice and does not provide specific medical diagnoses or treatment.
+2. Formulate a relevant response.
+3. Respond in the detected language (prioritizing 'languageHint' if applicable).
 
 User message: {{{text}}}
-{{#if languageHint}}
-  User preferred response language hint: {{{languageHint}}}
-{{/if}}
-
-Please structure your response as a JSON object with two fields:
-- "response": The AI's response in the detected/preferred language.
-- "detectedLanguage": The ISO 639-1 code (e.g., "en", "es", "fr") of the language detected from the user's message.
-
-Example JSON output:
-{
-  "response": "Hola! ¿Cómo puedo ayudarte hoy con tu salud y bienestar?",
-  "detectedLanguage": "es"
-}`,
+{{#if languageHint}}User preferred response language hint: {{{languageHint}}}{{/if}}`,
 });
 
 const multilingualCommunicationFlow = ai.defineFlow(
@@ -80,9 +61,9 @@ const multilingualCommunicationFlow = ai.defineFlow(
     outputSchema: MultilingualCommunicationOutputSchema,
   },
   async (input) => {
-    const {output} = await multilingualCommunicationPrompt(input);
+    const { output } = await multilingualCommunicationPrompt(input);
     if (!output) {
-      throw new Error('Failed to get a response from the multilingual communication prompt.');
+      throw new Error('AI failed to generate a multilingual response.');
     }
     return output;
   }

@@ -1,10 +1,11 @@
 'use server';
 /**
- * @fileOverview A Genkit flow for providing personalized, context-aware health and wellbeing advice via text chat.
+ * @fileOverview A Genkit flow for providing personalized, context-aware health advice via text chat.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
+import { googleAI } from '@genkit-ai/google-genai';
 
 const PersonalizedHealthChatInputSchema = z.object({
   healthProfileString: z.string().describe('A string representation of the user\'s comprehensive health and wellbeing profile.'),
@@ -27,9 +28,10 @@ export async function personalizedHealthChat(input: PersonalizedHealthChatInput)
 
 const personalizedHealthChatPrompt = ai.definePrompt({
   name: 'personalizedHealthChatPrompt',
+  model: googleAI.model('gemini-1.5-flash'),
   input: { schema: PersonalizedHealthChatInputSchema },
   output: { schema: PersonalizedHealthChatOutputSchema },
-  prompt: `You are Kai, an expert health and wellbeing companion. You have access to the user's DEEP health profile.
+  prompt: `You are Kai, an expert health and wellbeing companion. You have access to the user's clinical bio-record.
 
 User Profile:
 {{{healthProfileString}}}
@@ -42,10 +44,9 @@ Conversation History:
 User's current message: {{{currentMessage}}}
 
 INSTRUCTIONS:
-1. Provide hyper-personalized advice. If they mention sleep, reference their specific sleep data. If they mention stress, reference their coping mechanisms.
-2. Be empathetic and professional.
-3. Use a biopsychosocial approach (consider mind, body, and social environment).
-4. Always include safety disclaimers for medical conditions.
+1. Provide hyper-personalized advice based on the profile provided.
+2. Reference specific data points (sleep, stress, metabolic habits) when relevant.
+3. Be empathetic and professional. Always include appropriate safety disclaimers for symptoms.
 
 Response:`,
 });
@@ -59,7 +60,7 @@ const personalizedHealthChatFlow = ai.defineFlow(
   async (input) => {
     const { output } = await personalizedHealthChatPrompt(input);
     if (!output) {
-      throw new Error('AI failed to generate a response for the personalized health chat.');
+      throw new Error('AI failed to generate a personalized health chat response.');
     }
     return output;
   }

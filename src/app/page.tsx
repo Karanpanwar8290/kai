@@ -18,9 +18,8 @@ import {
   Sparkles, Send, Mic, MicOff, Globe, ShieldAlert, 
   ChevronRight, ChevronLeft, CheckCircle2, Heart, 
   Brain, Activity, User, MessageSquare, Moon, 
-  CloudLightning, Utensils, Dumbbell, Stethoscope, Scale, Users,
-  Zap, Wind, Eye, Sun, Coffee, Download, Star, MessageCircle,
-  ShieldCheck, Thermometer, UserCheck, Code, ListFilter
+  CloudLightning, Utensils, Dumbbell, Stethoscope, Users,
+  Code, Star, ShieldCheck
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -239,7 +238,7 @@ export default function Home() {
         }
 
         setAppStep('dashboard');
-        toast({ title: "Audit Complete", description: "Your clinical bio-profile has been synthesized." });
+        toast({ title: "Audit Complete", description: "Your clinical bio-record has been synthesized." });
       } catch (e) {
         console.error("Onboarding finalization failed:", e);
         updateProfile({ onboardingCompleted: true });
@@ -272,7 +271,7 @@ export default function Home() {
       });
 
       let finalOutput = finalRes.response;
-      if (safetyRes.response.length > 50 && !finalOutput.includes(safetyRes.response.substring(0, 20))) {
+      if (safetyRes.response && safetyRes.response.length > 50 && !finalOutput.includes(safetyRes.response.substring(0, 20))) {
         finalOutput = `${safetyRes.response}\n\n${finalOutput}`;
       }
 
@@ -467,7 +466,7 @@ export default function Home() {
       </header>
 
       <Tabs defaultValue="chat" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 h-20 rounded-[1.5rem] bg-white/50 p-2 shadow-inner border border-white overflow-hidden">
+        <TabsList className="grid w-full grid-cols-4 h-20 rounded-[1.5rem] bg-white/50 p-2 shadow-inner border border-white overflow-hidden">
           <TabsTrigger value="chat" className="rounded-2xl data-[state=active]:shadow-2xl data-[state=active]:bg-primary data-[state=active]:text-white transition-all text-lg font-bold">
             <MessageSquare className="w-6 h-6 mr-3" /> Chat
           </TabsTrigger>
@@ -476,6 +475,9 @@ export default function Home() {
           </TabsTrigger>
           <TabsTrigger value="record" className="rounded-2xl data-[state=active]:shadow-2xl data-[state=active]:bg-primary data-[state=active]:text-white transition-all text-lg font-bold">
             <Code className="w-6 h-6 mr-3" /> Record
+          </TabsTrigger>
+          <TabsTrigger value="profile" className="rounded-2xl data-[state=active]:shadow-2xl data-[state=active]:bg-primary data-[state=active]:text-white transition-all text-lg font-bold">
+            <User className="w-6 h-6 mr-3" /> Profile
           </TabsTrigger>
         </TabsList>
 
@@ -561,6 +563,31 @@ export default function Home() {
             <p className="text-[10px] text-slate-500 italic text-center">
               This record is encrypted and stored locally. It serves as the single source of truth for Kai's intelligence.
             </p>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="profile" className="mt-8">
+          <Card className="rounded-[2.5rem] border-none shadow-3xl bg-white p-10 overflow-hidden min-h-[65vh]">
+             <div className="flex flex-col items-center gap-8">
+               <div className="w-32 h-32 rounded-full bg-primary/10 flex items-center justify-center text-primary relative border-4 border-white shadow-xl">
+                 <User className="w-16 h-16" />
+               </div>
+               <div className="text-center space-y-2">
+                 <h2 className="text-3xl font-bold">{profile.name || 'Anonymous User'}</h2>
+                 <p className="text-muted-foreground">Biopsychosocial record synced since {new Date(profile.auditTimestamp || Date.now()).toLocaleDateString()}</p>
+               </div>
+               
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-4xl">
+                 <div className="p-6 bg-secondary/20 rounded-3xl space-y-2">
+                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Health Summary</span>
+                    <p className="text-sm leading-relaxed">{profile.aiSummary?.keyHealthIndicators || 'Audit synthesis pending...'}</p>
+                 </div>
+                 <div className="p-6 bg-secondary/20 rounded-3xl space-y-2">
+                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Focus Areas</span>
+                    <p className="text-sm leading-relaxed">{profile.aiSummary?.potentialAreasOfFocus || 'Audit synthesis pending...'}</p>
+                 </div>
+               </div>
+             </div>
           </Card>
         </TabsContent>
       </Tabs>

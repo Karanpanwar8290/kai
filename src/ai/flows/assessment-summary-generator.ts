@@ -1,15 +1,11 @@
 'use server';
 /**
- * @fileOverview This file provides a Genkit flow to generate a concise, AI-powered summary of a user's health indicators,
- * potential areas of focus, and an overview of their wellbeing and mental condition based on assessment responses.
- *
- * - assessmentSummaryGenerator - A function that triggers the AI flow to generate the health summary.
- * - AssessmentSummaryGeneratorInput - The input type for the assessmentSummaryGenerator function.
- * - AssessmentSummaryGeneratorOutput - The return type for the assessmentSummaryGenerator function.
+ * @fileOverview This file provides a Genkit flow to generate a concise, AI-powered summary of a user's health indicators.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
+import { googleAI } from '@genkit-ai/google-genai';
 
 const AssessmentSummaryGeneratorInputSchema = z.object({
   assessmentResponses: z
@@ -57,6 +53,7 @@ export async function assessmentSummaryGenerator(
 
 const assessmentSummaryGeneratorPrompt = ai.definePrompt({
   name: 'assessmentSummaryGeneratorPrompt',
+  model: googleAI.model('gemini-1.5-flash'),
   input: { schema: AssessmentSummaryGeneratorInputSchema },
   output: { schema: AssessmentSummaryGeneratorOutputSchema },
   prompt: `You are Kai, an AI assistant specializing in health and wellbeing. Your task is to analyze detailed assessment responses and provide a concise, insightful summary for the user.
@@ -85,6 +82,7 @@ const assessmentSummaryGeneratorFlow = ai.defineFlow(
   },
   async (input) => {
     const { output } = await assessmentSummaryGeneratorPrompt(input);
-    return output!;
+    if (!output) throw new Error('AI failed to generate health summary.');
+    return output;
   }
 );
