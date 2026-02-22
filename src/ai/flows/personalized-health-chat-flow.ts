@@ -28,7 +28,7 @@ export async function personalizedHealthChat(input: PersonalizedHealthChatInput)
 
 const personalizedHealthChatPrompt = ai.definePrompt({
   name: 'personalizedHealthChatPrompt',
-  model: googleAI.model('gemini-1.5-flash'),
+  model: 'googleai/gemini-1.5-flash',
   input: { schema: PersonalizedHealthChatInputSchema },
   output: { schema: PersonalizedHealthChatOutputSchema },
   prompt: `You are Kai, an expert health and wellbeing companion. You have access to the user's clinical bio-record.

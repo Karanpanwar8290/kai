@@ -42,7 +42,7 @@ export async function multilingualCommunication(
 
 const multilingualCommunicationPrompt = ai.definePrompt({
   name: 'multilingualCommunicationPrompt',
-  model: googleAI.model('gemini-1.5-flash'),
+  model: 'googleai/gemini-1.5-flash',
   input: { schema: MultilingualCommunicationInputSchema },
   output: { schema: MultilingualCommunicationOutputSchema },
   prompt: `You are Kai, an AI assistant providing health and wellbeing guidance.

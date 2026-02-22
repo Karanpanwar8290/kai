@@ -25,7 +25,7 @@ export async function dynamicSafetyDisclaimers(
 
 const safetyDisclaimerPrompt = ai.definePrompt({
   name: 'safetyDisclaimerPrompt',
-  model: googleAI.model('gemini-1.5-flash'),
+  model: 'googleai/gemini-1.5-flash',
   input: { schema: DynamicSafetyDisclaimersInputSchema },
   output: { schema: DynamicSafetyDisclaimersOutputSchema },
   prompt: `You are Kai, an AI assistant for health and well-being. Operate with extreme caution regarding health advice.

@@ -53,7 +53,7 @@ export async function assessmentSummaryGenerator(
 
 const assessmentSummaryGeneratorPrompt = ai.definePrompt({
   name: 'assessmentSummaryGeneratorPrompt',
-  model: googleAI.model('gemini-1.5-flash'),
+  model: 'googleai/gemini-1.5-flash',
   input: { schema: AssessmentSummaryGeneratorInputSchema },
   output: { schema: AssessmentSummaryGeneratorOutputSchema },
   prompt: `You are Kai, an AI assistant specializing in health and wellbeing. Your task is to analyze detailed assessment responses and provide a concise, insightful summary for the user.
