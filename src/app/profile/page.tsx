@@ -9,7 +9,15 @@ import { User, Activity, Brain, Target, Calendar, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function Profile() {
-  const { profile, chatHistory, clearChat } = useHealthProfile();
+  const { profile, loading, clearChat } = useHealthProfile();
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <Activity className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   if (!profile.onboardingCompleted) {
     return (
@@ -19,12 +27,17 @@ export default function Profile() {
         </div>
         <h1 className="text-3xl font-headline font-bold">Complete Your Profile</h1>
         <p className="text-muted-foreground max-w-sm">You haven't finished your onboarding yet. Start the assessment to get personalized health guidance.</p>
-        <Link href="/onboarding">
+        <Link href="/">
           <Button size="lg" className="rounded-2xl px-8 h-12 shadow-lg">Start Assessment</Button>
         </Link>
       </div>
     );
   }
+
+  // Safe access fallbacks
+  const medicalConditions = profile.medicalConditions || [];
+  const lifestyleFactors = profile.lifestyleFactors || [];
+  const healthGoals = profile.healthGoals || [];
 
   return (
     <div className="max-w-4xl mx-auto py-12 space-y-12 animate-in fade-in slide-in-from-bottom-6 duration-700">
@@ -59,7 +72,7 @@ export default function Profile() {
              <div className="space-y-2">
                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Top Medical Conditions</span>
                <div className="flex flex-wrap gap-2">
-                 {profile.medicalConditions.length > 0 ? profile.medicalConditions.map(c => (
+                 {medicalConditions.length > 0 ? medicalConditions.map(c => (
                    <Badge key={c} variant="secondary" className="rounded-full">{c}</Badge>
                  )) : <span className="text-sm italic opacity-50">None reported</span>}
                </div>
@@ -67,7 +80,7 @@ export default function Profile() {
              <div className="space-y-2 pt-4 border-t">
                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Lifestyle Factors</span>
                <div className="flex flex-wrap gap-2">
-                 {profile.lifestyleFactors.length > 0 ? profile.lifestyleFactors.map(l => (
+                 {lifestyleFactors.length > 0 ? lifestyleFactors.map(l => (
                    <Badge key={l} variant="secondary" className="rounded-full">{l}</Badge>
                  )) : <span className="text-sm italic opacity-50">None reported</span>}
                </div>
@@ -86,7 +99,7 @@ export default function Profile() {
           </CardHeader>
           <CardContent className="space-y-6">
              <div className="space-y-3">
-               {profile.healthGoals.length > 0 ? profile.healthGoals.map((goal, i) => (
+               {healthGoals.length > 0 ? healthGoals.map((goal, i) => (
                  <div key={i} className="flex items-center gap-3 p-3 rounded-2xl bg-secondary/20 group hover:bg-secondary/40 transition-colors">
                    <div className="w-2 h-2 rounded-full bg-primary" />
                    <span className="text-sm font-medium">{goal}</span>

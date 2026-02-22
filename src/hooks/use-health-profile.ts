@@ -41,29 +41,46 @@ export function useHealthProfile() {
     const savedHistory = localStorage.getItem('kai_chat_history');
 
     if (savedProfile) {
-      setProfile(JSON.parse(savedProfile));
+      try {
+        const parsed = JSON.parse(savedProfile);
+        // Merge with DEFAULT_PROFILE to ensure all required arrays exist
+        setProfile({ ...DEFAULT_PROFILE, ...parsed });
+      } catch (e) {
+        console.error("Failed to parse profile", e);
+        setProfile(DEFAULT_PROFILE);
+      }
     }
+    
     if (savedHistory) {
-      setChatHistory(JSON.parse(savedHistory));
+      try {
+        setChatHistory(JSON.parse(savedHistory));
+      } catch (e) {
+        console.error("Failed to parse history", e);
+        setChatHistory([]);
+      }
     }
     setLoading(false);
   }, []);
 
   const updateProfile = (newProfile: Partial<HealthProfile>) => {
-    const updated = { ...profile, ...newProfile };
-    setProfile(updated);
-    localStorage.setItem('kai_health_profile', JSON.stringify(updated));
+    setProfile((prev) => {
+      const updated = { ...prev, ...newProfile };
+      localStorage.setItem('kai_health_profile', JSON.stringify(updated));
+      return updated;
+    });
   };
 
   const addChatMessage = (role: 'user' | 'model', message: string) => {
     const newMessage: Message = {
       role,
       message,
-      id: Math.random().toString(36).substr(2, 9),
+      id: Math.random().toString(36).substring(2, 11),
     };
-    const updatedHistory = [...chatHistory, newMessage];
-    setChatHistory(updatedHistory);
-    localStorage.setItem('kai_chat_history', JSON.stringify(updatedHistory));
+    setChatHistory((prev) => {
+      const updatedHistory = [...prev, newMessage];
+      localStorage.setItem('kai_chat_history', JSON.stringify(updatedHistory));
+      return updatedHistory;
+    });
   };
 
   const clearChat = () => {
