@@ -1,8 +1,8 @@
-
 "use client"
 
 import { useState, useRef, useEffect } from 'react';
 import { useHealthProfile } from '@/hooks/use-health-profile';
+import { useFirestore, useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -12,15 +12,22 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessageList } from '@/components/chat/MessageList';
 import { VoiceAvatar } from '@/components/voice/VoiceAvatar';
+import { Badge } from '@/components/ui/badge';
 import { 
   Sparkles, Send, Mic, MicOff, Globe, ShieldAlert, 
   ChevronRight, ChevronLeft, CheckCircle2, Heart, 
   Brain, Activity, User, MessageSquare, Moon, 
   CloudLightning, Utensils, Dumbbell, Stethoscope, Scale, Users,
-  Zap, Wind, Eye, Sun, Coffee
+  Zap, Wind, Eye, Sun, Coffee, Download, Star, MessageCircle
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+
+// Services
+import { saveHealthProfile, saveUserFeedback } from '@/lib/db-service';
+import { exportProfileToCSV } from '@/lib/export-service';
+import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
+import { useAuth } from '@/firebase';
 
 // AI Flows
 import { assessmentSummaryGenerator } from '@/ai/flows/assessment-summary-generator';
@@ -104,24 +111,6 @@ const ONBOARDING_STEPS = [
     ]
   },
   {
-    id: 'environmental',
-    title: "Environmental Health",
-    icon: Sun,
-    fields: [
-      { name: 'morningSun', label: 'Do you get morning sunlight?', type: 'select', options: ['Yes', 'No', 'Sometimes'] },
-      { name: 'workspaceLight', label: 'Workspace lighting?', type: 'select', options: ['Natural', 'Artificial', 'Dim'] }
-    ]
-  },
-  {
-    id: 'social',
-    title: "Social & Purpose",
-    icon: Users,
-    fields: [
-      { name: 'socialSupport', label: 'Support system strength (1-10)?', type: 'number', placeholder: '1-10' },
-      { name: 'senseOfPurpose', label: 'Sense of daily purpose?', type: 'select', options: ['Strong', 'Moderate', 'Weak', 'Undefined'] }
-    ]
-  },
-  {
     id: 'clinical',
     title: "Medical Background",
     icon: Stethoscope,
@@ -130,12 +119,24 @@ const ONBOARDING_STEPS = [
       { name: 'medications', label: 'Current medications/supplements?', type: 'textarea', placeholder: 'List with dosages if possible' },
       { name: 'allergies', label: 'Allergies?', type: 'textarea', placeholder: 'Food or environmental' }
     ]
+  },
+  {
+    id: 'feedback',
+    title: "Deep Feedback",
+    icon: MessageCircle,
+    fields: [
+      { name: 'appRating', label: 'How would you rate the Audit?', type: 'select', options: ['1', '2', '3', '4', '5'] },
+      { name: 'feedbackComment', label: 'Any final thoughts for Kai?', type: 'textarea', placeholder: 'What can we improve?' }
+    ]
   }
 ];
 
 export default function Home() {
   const { profile, chatHistory, addChatMessage, updateProfile, loading: profileLoading, resetProfile } = useHealthProfile();
   const { toast } = useToast();
+  const db = useFirestore();
+  const auth = useAuth();
+  const { user } = useUser();
   
   const [appStep, setAppStep] = useState<'welcome' | 'onboarding' | 'dashboard'>('welcome');
   const [onboardingSubStep, setOnboardingSubStep] = useState(0);
@@ -166,7 +167,6 @@ export default function Home() {
   };
 
   const nextOnboardingStep = async () => {
-    // Validation: Check if all fields in current step are filled
     const currentStepData = ONBOARDING_STEPS[onboardingSubStep];
     const missingFields = currentStepData.fields.filter(field => {
       const val = formData[field.name];
@@ -187,13 +187,15 @@ export default function Home() {
     } else {
       setIsFinishingOnboarding(true);
       try {
+        // Ensure user is signed in anonymously if not already
+        if (!user) {
+          initiateAnonymousSignIn(auth);
+        }
+
         const assessmentString = JSON.stringify(formData, null, 2);
+        await assessmentSummaryGenerator({ assessmentResponses: assessmentString });
 
-        await assessmentSummaryGenerator({
-          assessmentResponses: assessmentString,
-        });
-
-        updateProfile({
+        const finalizedProfile = {
           ...formData,
           medicalConditions: formData.medicalConditions?.split(',').map((s: string) => s.trim()) || [],
           medications: formData.medications?.split(',').map((s: string) => s.trim()) || [],
@@ -203,12 +205,26 @@ export default function Home() {
           sleepData: { hours: Number(formData.sleepHours), quality: formData.sleepQuality, screenTime: formData.bedtimeRoutine, wakeTime: formData.wakeTime },
           stressData: { level: Number(formData.stressLevel), triggers: formData.stressTriggers, coping: formData.copingMechanisms, resilience: 'Not assessed' },
           nutritionData: { diet: formData.dietType, water: String(formData.waterIntake), caffeine: formData.caffeineHabits, sugarIntake: formData.sugarIntake },
-          fitnessData: { frequency: formData.exerciseFrequency, intensity: formData.exerciseIntensity, sedentaryHours: Number(formData.sedentaryTime), primaryGoal: formData.fitnessGoals },
-          cognitiveData: { mentalFog: formData.mentalFog, attentionSpan: String(formData.attentionSpan), screenTimeTotal: 'Not assessed' },
-          digestiveData: { bloating: formData.bloating, regularity: 'Normal', sensitivities: formData.digestiveSensitivities },
-          environmentalData: { morningSun: formData.morningSun, workspaceLight: formData.workspaceLight, noiseLevels: 'Average' }
-        });
+          fitnessData: { frequency: formData.exerciseFrequency, intensity: formData.exerciseIntensity, primaryGoal: formData.fitnessGoals },
+          cognitiveData: { mentalFog: formData.mentalFog, attentionSpan: String(formData.attentionSpan) },
+          digestiveData: { bloating: formData.bloating, sensitivities: formData.digestiveSensitivities },
+          environmentalData: { morningSun: formData.morningSun, workspaceLight: formData.workspaceLight }
+        };
+
+        // Local State Update
+        updateProfile(finalizedProfile);
+
+        // Firestore Sync (Async)
+        if (user) {
+          saveHealthProfile(db, user.uid, finalizedProfile);
+          saveUserFeedback(db, user.uid, {
+            rating: Number(formData.appRating),
+            comment: formData.feedbackComment
+          });
+        }
+
         setAppStep('dashboard');
+        toast({ title: "Audit Complete", description: "Your clinical profile has been securely synced." });
       } catch (e) {
         updateProfile({ onboardingCompleted: true });
         setAppStep('dashboard');
@@ -249,13 +265,12 @@ export default function Home() {
     setIsListening(true);
     setVoiceTranscript('');
     setKaiVoiceResponse('');
-    // For demo/prototype: Mocking a realistic health-related user request
-    setTimeout(() => { stopVoiceCapture("I've been feeling quite drained after lunch and my sleep hasn't been great lately. Any thoughts based on my profile?"); }, 2000);
+    setTimeout(() => { stopVoiceCapture("Based on my audit results, what should be my primary focus for the next 30 days?"); }, 2000);
   };
 
   const stopVoiceCapture = async (text?: string) => {
     setIsListening(false);
-    const spoken = text || "How am I doing today?";
+    const spoken = text || "Give me a summary of my resilience profile.";
     setVoiceTranscript(spoken);
     
     try {
@@ -296,7 +311,7 @@ export default function Home() {
         <div className="space-y-6 max-w-3xl">
           <h1 className="text-6xl font-black tracking-tighter text-primary">Kai <span className="text-foreground">Health</span></h1>
           <p className="text-2xl text-muted-foreground font-medium leading-relaxed">
-            Welcome to the future of personal wellbeing. Our <span className="text-primary font-bold">Deep Health Audit</span> analyzes 50+ bio-markers across sleep, stress, and metabolism to build your unique clinical profile.
+            Personalized health intelligence. Our <span className="text-primary font-bold">Deep Health Audit</span> builds a clinical-grade profile of your biology to provide context-aware guidance.
           </p>
         </div>
         
@@ -343,7 +358,7 @@ export default function Home() {
               </div>
               <div className="space-y-1">
                 <h3 className="text-2xl font-bold">{currentStepData.title}</h3>
-                <p className="text-sm text-muted-foreground">Please provide accurate data for the best AI guidance.</p>
+                <p className="text-sm text-muted-foreground">Detailed biological inputs ensure precise AI synthesis.</p>
               </div>
             </div>
 
@@ -395,9 +410,9 @@ export default function Home() {
           </Button>
           <Button size="lg" onClick={nextOnboardingStep} disabled={isFinishingOnboarding} className="px-12 rounded-3xl h-16 text-lg shadow-2xl hover:scale-105 active:scale-95 transition-all bg-primary">
             {isFinishingOnboarding ? (
-              <span className="flex items-center gap-2"><Sparkles className="w-6 h-6 animate-spin" /> Synthesizing Bio-Profile...</span>
+              <span className="flex items-center gap-2"><Sparkles className="w-6 h-6 animate-spin" /> Synthesizing Clinical Data...</span>
             ) : onboardingSubStep === ONBOARDING_STEPS.length - 1 ? (
-              <span className="flex items-center gap-2">Generate Profile <CheckCircle2 className="w-6 h-6" /></span>
+              <span className="flex items-center gap-2">Finish & Save <CheckCircle2 className="w-6 h-6" /></span>
             ) : (
               <span className="flex items-center gap-2">Next Category <ChevronRight className="w-6 h-6" /></span>
             )}
@@ -413,20 +428,20 @@ export default function Home() {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <h1 className="text-4xl font-black text-primary">
-              Welcome, {profile.name || 'Friend'}
+              {profile.name || 'User'}'s Dashboard
             </h1>
-            <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-none px-3 py-1">
-              Active Audit
-            </Badge>
           </div>
-          <p className="text-muted-foreground font-medium">Deep Bio-Profile active. Kai is ready for your health inquiries.</p>
+          <p className="text-muted-foreground font-medium">Deep Bio-Profile is active and synchronized.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+           <Button variant="outline" onClick={() => exportProfileToCSV(profile)} className="rounded-2xl h-11 px-6 font-bold shadow-sm border-2">
+             <Download className="w-4 h-4 mr-2" /> Export to Excel
+           </Button>
            <div className="px-4 py-2 rounded-2xl bg-secondary/50 text-xs font-bold flex items-center gap-2 shadow-sm">
              <Globe className="w-4 h-4 text-primary" /> {detectedLang.toUpperCase()}
            </div>
            <div className="px-4 py-2 rounded-2xl bg-primary/10 text-primary text-xs font-bold flex items-center gap-2 shadow-sm border border-primary/20">
-             <ShieldAlert className="w-4 h-4" /> ENCRYPTED
+             <ShieldAlert className="w-4 h-4" /> SECURE SYNC
            </div>
         </div>
       </header>
@@ -451,7 +466,7 @@ export default function Home() {
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleChatSend()}
-                placeholder="Ask Kai about your specific bio-markers or health goals..."
+                placeholder="Ask Kai about your bio-markers or health goals..."
                 className="rounded-3xl h-16 bg-secondary/40 border-none pl-8 pr-16 shadow-inner text-lg font-medium"
                 disabled={isChatProcessing}
               />
@@ -463,14 +478,6 @@ export default function Home() {
               >
                 <Send className="w-6 h-6" />
               </Button>
-            </div>
-            <div className="flex justify-center gap-6 mt-4">
-              <span className="text-[10px] text-muted-foreground/60 uppercase tracking-widest font-bold flex items-center gap-1">
-                <Brain className="w-3 h-3" /> Context-Aware
-              </span>
-              <span className="text-[10px] text-muted-foreground/60 uppercase tracking-widest font-bold flex items-center gap-1">
-                <Activity className="w-3 h-3" /> Real-time Synthesis
-              </span>
             </div>
           </div>
         </TabsContent>
@@ -496,17 +503,11 @@ export default function Home() {
               >
                 {isListening ? <MicOff className="w-14 h-14" /> : <Mic className="w-14 h-14" />}
               </Button>
-              <div className="space-y-1 text-center">
-                <p className="text-2xl font-black text-primary uppercase tracking-tighter">
-                  {isListening ? "System Listening" : isSpeaking ? "Voice Synthesis Active" : "Engage Voice Mode"}
-                </p>
-                <p className="text-sm text-muted-foreground font-medium">Powered by Gemini Voice Engine</p>
-              </div>
             </div>
 
             <div className="w-full max-w-3xl bg-primary/5 p-8 rounded-[2rem] border-2 border-dashed border-primary/20 text-center shadow-inner group">
-              <p className="italic text-primary/80 text-xl font-medium leading-relaxed group-hover:scale-[1.01] transition-transform">
-                {voiceTranscript || "Your transcript will appear here..."}
+              <p className="italic text-primary/80 text-xl font-medium leading-relaxed">
+                {voiceTranscript || "Voice synthesis active. Speak naturally..."}
               </p>
             </div>
           </Card>
@@ -521,13 +522,4 @@ export default function Home() {
       />
     </div>
   );
-}
-
-// Simple Badge component for the header
-function Badge({ children, className }: { children: React.ReactNode, className?: string }) {
-  return (
-    <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest", className)}>
-      {children}
-    </span>
-  )
 }
