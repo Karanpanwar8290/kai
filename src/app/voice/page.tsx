@@ -193,7 +193,7 @@ export default function VoiceAgent() {
 
       <audio 
         ref={audioRef} 
-        src={audioUrl || ''} 
+        src={audioUrl || null} 
         onEnded={handleAudioEnded} 
         className="hidden" 
       />

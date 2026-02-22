@@ -383,7 +383,7 @@ export default function Home() {
         </TabsContent>
       </Tabs>
 
-      <audio ref={audioRef} src={audioUrl || ''} onEnded={() => setIsSpeaking(false)} className="hidden" />
+      <audio ref={audioRef} src={audioUrl || null} onEnded={() => setIsSpeaking(false)} className="hidden" />
     </div>
   );
 }
