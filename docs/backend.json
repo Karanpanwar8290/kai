@@ -1,0 +1,494 @@
+{
+  "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Stores core information about a registered user, excluding authentication credentials, and general application preferences.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserProfile entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address, used for identification (not authentication).",
+          "format": "email"
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The user's first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The user's last name."
+        },
+        "registrationDate": {
+          "type": "string",
+          "description": "The date and time when the user registered.",
+          "format": "date-time"
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "description": "The user's preferred language for application interactions (e.g., 'en', 'es')."
+        },
+        "preferredVoiceAvatar": {
+          "type": "string",
+          "description": "The user's preferred voice avatar for interactive voice agent interactions (e.g., 'male', 'female')."
+        },
+        "lastLoginDate": {
+          "type": "string",
+          "description": "The date and time of the user's last login.",
+          "format": "date-time"
+        },
+        "gamificationPoints": {
+          "type": "number",
+          "description": "Total gamification points accumulated by the user across all assessments and interactions."
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "firstName",
+        "registrationDate",
+        "preferredLanguage"
+      ]
+    },
+    "HealthProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "HealthProfile",
+      "type": "object",
+      "description": "Stores comprehensive health, wellbeing, and mental condition data collected from the user, primarily through assessments.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the HealthProfile entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the UserProfile this health data belongs to. (Relationship: UserProfile 1:1 HealthProfile)"
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "description": "The user's date of birth.",
+          "format": "date"
+        },
+        "gender": {
+          "type": "string",
+          "description": "The user's self-identified gender."
+        },
+        "heightCm": {
+          "type": "number",
+          "description": "The user's height in centimeters."
+        },
+        "weightKg": {
+          "type": "number",
+          "description": "The user's weight in kilograms."
+        },
+        "medicalConditions": {
+          "type": "array",
+          "description": "A list of medical conditions reported by the user.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "medications": {
+          "type": "array",
+          "description": "A list of medications the user is currently taking.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allergies": {
+          "type": "array",
+          "description": "A list of allergies reported by the user.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lifestyleHabits": {
+          "type": "array",
+          "description": "A summary of the user's key lifestyle habits (e.g., diet, exercise frequency, smoking status).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "wellbeingScore": {
+          "type": "number",
+          "description": "A numerical score reflecting the user's overall wellbeing, derived from assessments."
+        },
+        "mentalConditionSummary": {
+          "type": "string",
+          "description": "A textual summary or categorization of the user's mental condition, based on assessment results."
+        },
+        "lastUpdated": {
+          "type": "string",
+          "description": "The date and time when the health profile was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "lastUpdated"
+      ]
+    },
+    "AssessmentSession": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AssessmentSession",
+      "type": "object",
+      "description": "Records a single instance of a user completing a gamified health assessment.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the AssessmentSession entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the UserProfile who took the assessment. (Relationship: UserProfile 1:N AssessmentSession)"
+        },
+        "assessmentType": {
+          "type": "string",
+          "description": "The type or category of the assessment (e.g., 'onboarding', 'monthly wellbeing check', 'mental health deep dive')."
+        },
+        "startTime": {
+          "type": "string",
+          "description": "The date and time when the assessment session began.",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "The date and time when the assessment session ended (if completed or abandoned).",
+          "format": "date-time"
+        },
+        "score": {
+          "type": "number",
+          "description": "The final score or outcome for this assessment session, if applicable."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the assessment session (e.g., 'completed', 'in_progress', 'abandoned')."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "assessmentType",
+        "startTime",
+        "status"
+      ]
+    },
+    "AssessmentResponse": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AssessmentResponse",
+      "type": "object",
+      "description": "Stores an individual response given by a user to a specific question within an assessment session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the AssessmentResponse entity."
+        },
+        "assessmentSessionId": {
+          "type": "string",
+          "description": "Reference to the AssessmentSession this response belongs to. (Relationship: AssessmentSession 1:N AssessmentResponse)"
+        },
+        "questionIdentifier": {
+          "type": "string",
+          "description": "A unique identifier or key for the specific question that was answered."
+        },
+        "responseText": {
+          "type": "string",
+          "description": "The textual content of the user's response for open-ended questions."
+        },
+        "responseValue": {
+          "type": "string",
+          "description": "The value of the user's response, which could be a selected option, a numerical rating, or other structured data."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The date and time when this specific response was recorded.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "assessmentSessionId",
+        "questionIdentifier",
+        "timestamp"
+      ]
+    },
+    "ChatSession": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ChatSession",
+      "type": "object",
+      "description": "Represents a single conversational session between a user and the AI, grouping related messages.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ChatSession entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the UserProfile participating in this chat session. (Relationship: UserProfile 1:N ChatSession)"
+        },
+        "startTime": {
+          "type": "string",
+          "description": "The date and time when the chat session started.",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "The date and time when the chat session ended.",
+          "format": "date-time"
+        },
+        "topicSummary": {
+          "type": "string",
+          "description": "A brief AI-generated summary of the main topic or purpose of the chat session."
+        },
+        "language": {
+          "type": "string",
+          "description": "The primary language used during this chat session (e.g., 'en', 'es')."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "startTime",
+        "language"
+      ]
+    },
+    "ChatMessage": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ChatMessage",
+      "type": "object",
+      "description": "Stores an individual message exchanged within a chat session, whether from the user or the AI.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ChatMessage entity."
+        },
+        "chatSessionId": {
+          "type": "string",
+          "description": "Reference to the ChatSession this message belongs to. (Relationship: ChatSession 1:N ChatMessage)"
+        },
+        "sender": {
+          "type": "string",
+          "description": "Indicates who sent the message ('user' or 'ai')."
+        },
+        "messageText": {
+          "type": "string",
+          "description": "The full text content of the message."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The date and time when the message was sent.",
+          "format": "date-time"
+        },
+        "language": {
+          "type": "string",
+          "description": "The language of this specific message (e.g., 'en', 'es')."
+        },
+        "requiresDisclaimer": {
+          "type": "boolean",
+          "description": "Indicates if the AI's response (if sender is 'ai') required a dynamic safety disclaimer."
+        },
+        "disclaimerText": {
+          "type": "string",
+          "description": "The actual text of the disclaimer displayed with the AI's response, if 'requiresDisclaimer' is true."
+        }
+      },
+      "required": [
+        "id",
+        "chatSessionId",
+        "sender",
+        "messageText",
+        "timestamp",
+        "language"
+      ]
+    },
+    "Feedback": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Feedback",
+      "type": "object",
+      "description": "Records user feedback about the application, a specific interaction, or a feature.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Feedback entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the UserProfile who provided the feedback. (Relationship: UserProfile 1:N Feedback)"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The date and time when the feedback was submitted.",
+          "format": "date-time"
+        },
+        "rating": {
+          "type": "number",
+          "description": "A numerical rating provided by the user (e.g., 1-5 stars)."
+        },
+        "comment": {
+          "type": "string",
+          "description": "The user's free-form textual feedback."
+        },
+        "contextEntity": {
+          "type": "string",
+          "description": "The type of entity this feedback is related to (e.g., 'ChatSession', 'AssessmentSession'), if applicable."
+        },
+        "contextEntityId": {
+          "type": "string",
+          "description": "The ID of the specific entity (e.g., ChatSession ID) this feedback is related to, if applicable."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "timestamp",
+        "comment"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores core information about a registered user. Access is restricted to the user identified by `userId` in the path, which must match `request.auth.uid`."
+        }
+      },
+      {
+        "path": "/users/{userId}/healthProfile/profile",
+        "definition": {
+          "entityName": "HealthProfile",
+          "schema": {
+            "$ref": "#/backend/entities/HealthProfile"
+          },
+          "description": "Stores comprehensive health data for a specific user. This is a 1:1 relationship with UserProfile, enforced by the fixed document ID 'profile'. The document includes the `userId` field matching the path parameter for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who owns this health profile."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/assessmentSessions/{assessmentSessionId}",
+        "definition": {
+          "entityName": "AssessmentSession",
+          "schema": {
+            "$ref": "#/backend/entities/AssessmentSession"
+          },
+          "description": "Records a single instance of a user completing a gamified health assessment. Includes the `userId` field matching the path parameter for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who performed the assessment."
+            },
+            {
+              "name": "assessmentSessionId",
+              "description": "The unique identifier for this specific assessment session."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/assessmentSessions/{assessmentSessionId}/responses/{assessmentResponseId}",
+        "definition": {
+          "entityName": "AssessmentResponse",
+          "schema": {
+            "$ref": "#/backend/entities/AssessmentResponse"
+          },
+          "description": "Stores individual responses given by a user to questions within an assessment session. This document includes a denormalized `userId` field to ensure Authorization Independence and simplify security rules.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who provided this response (denormalized for authorization independence)."
+            },
+            {
+              "name": "assessmentSessionId",
+              "description": "The unique identifier of the parent assessment session."
+            },
+            {
+              "name": "assessmentResponseId",
+              "description": "The unique identifier for this specific assessment response."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/chatSessions/{chatSessionId}",
+        "definition": {
+          "entityName": "ChatSession",
+          "schema": {
+            "$ref": "#/backend/entities/ChatSession"
+          },
+          "description": "Represents a single conversational session between a user and the AI. Includes the `userId` field matching the path parameter for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user participating in this chat session."
+            },
+            {
+              "name": "chatSessionId",
+              "description": "The unique identifier for this specific chat session."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/chatSessions/{chatSessionId}/messages/{chatMessageId}",
+        "definition": {
+          "entityName": "ChatMessage",
+          "schema": {
+            "$ref": "#/backend/entities/ChatMessage"
+          },
+          "description": "Stores individual messages exchanged within a chat session. This document includes a denormalized `userId` field to ensure Authorization Independence and simplify security rules.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who sent/received this message (denormalized for authorization independence)."
+            },
+            {
+              "name": "chatSessionId",
+              "description": "The unique identifier of the parent chat session."
+            },
+            {
+              "name": "chatMessageId",
+              "description": "The unique identifier for this specific chat message."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/feedback/{feedbackId}",
+        "definition": {
+          "entityName": "Feedback",
+          "schema": {
+            "$ref": "#/backend/entities/Feedback"
+          },
+          "description": "Records user feedback about the application or a specific interaction. The document includes the `userId` field for authorization, allowing users to query their own feedback and enabling administrators to access all feedback securely. This top-level collection supports QAPs for different access levels.",
+          "params": [
+            {
+              "name": "feedbackId",
+              "description": "The unique identifier for this specific feedback entry."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to be secure, scalable, and debuggable, adhering strictly to the core design principles and strategy mandates. All user-specific and sensitive data is nested under a `/users/{userId}` hierarchy, leveraging path-based ownership for robust security rules. For example, `UserProfile`, `HealthProfile`, `AssessmentSession`, and `ChatSession` are all directly linked to a user's unique ID in their respective paths.\n\nAuthorization Independence is critically achieved through strategic denormalization. For subcollections like `AssessmentResponse` and `ChatMessage`, which are children of `AssessmentSession` and `ChatSession` respectively, the `userId` is explicitly denormalized into each individual document. This means that Firestore security rules can determine ownership (`request.auth.uid == resource.data.userId`) directly from the document itself, without needing expensive and complex `get()` calls to parent documents. This approach allows for atomic operations (transactions, batches) and significantly simplifies rule logic, making it easier to write, test, and debug.\n\nQAPs (Query as Authorization Predicates) are supported by this structure. For user-owned data, the `/users/{userId}/...` path ensures that `list` queries naturally align with `request.auth.uid`. A user can only query for documents within their own `/users/{request.auth.uid}/` subtree. For the `Feedback` collection, which is a top-level collection (`/feedback/{feedbackId}`), the `userId` is denormalized within each `Feedback` document. This allows users to `list` their own feedback by querying where `userId == request.auth.uid`, thereby enabling efficient and secure queries without relying on rules to filter results. The separation of `Feedback` at the top level also allows for distinct, potentially broader access patterns (e.g., for administrators) without compromising the security of user-specific sensitive data."
+  }
+}

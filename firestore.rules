@@ -1,0 +1,159 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * CORE PHILOSOPHY
+     * This ruleset enforces a strict user-ownership model where all sensitive health, 
+     * assessment, and chat data is nested under a unique user path (/users/{userId}).
+     * Authorization is primarily handled through path-based checks, ensuring users
+     * can only access data within their own tree.
+     *
+     * DATA STRUCTURE
+     * - /users/{userId}: Root user profile and preferences.
+     * - /users/{userId}/healthProfile: User's medical and wellbeing data.
+     * - /users/{userId}/assessmentSessions: History of gamified assessments.
+     * - /users/{userId}/chatSessions: AI conversational history.
+     * - /feedback: Top-level collection for application feedback.
+     *
+     * KEY SECURITY DECISIONS
+     * - Authorization Independence: Subcollections (AssessmentResponse, ChatMessage) 
+     *   include a denormalized 'userId' field. This allows rules to verify ownership 
+     *   without performing expensive get() calls to parent documents.
+     * - Prototyping Flexibility: While ownership is strictly enforced, the rules 
+     *   do not enforce strict data schemas (field types or presence) to allow for 
+     *   rapid development iteration.
+     * - Immutability: Critical relational fields (like userId) are made immutable 
+     *   on update to prevent ownership hijacking.
+     */
+
+    // --- Helper Functions ---
+
+    /** Checks if the request is from an authenticated user. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** Checks if the authenticated user's UID matches the provided userId. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** Checks ownership and ensures the document exists for updates/deletes. */
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    /** Validates that the userId in the data matches the path on creation. */
+    function isValidCreation(userId) {
+      return request.resource.data.userId == userId;
+    }
+
+    /** Enforces that critical ownership fields cannot be changed during an update. */
+    function isOwnerImmutable() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Rules for the root UserProfile document.
+     * @path /users/{userId}
+     * @allow (get, list, create, update) if the auth.uid matches the userId.
+     * @deny (all) if the user is not signed in or accesses a different userId.
+     * @principle Path-based ownership and self-creation.
+     */
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+
+      /**
+       * @description Rules for the HealthProfile singleton document.
+       * @path /users/{userId}/healthProfile/profile
+       * @allow (get, create, update) if the user owns the parent path.
+       * @deny (list) explicitly, as this is a singleton 1:1 relationship.
+       * @principle Authorization independence via path and denormalized userId field.
+       */
+      match /healthProfile/profile {
+        allow get: if isOwner(userId);
+        allow list: if false; // Singleton document, listing not required.
+        allow create: if isOwner(userId) && isValidCreation(userId);
+        allow update: if isExistingOwner(userId) && isOwnerImmutable();
+        allow delete: if isExistingOwner(userId);
+      }
+
+      /**
+       * @description Rules for user assessment sessions.
+       * @path /users/{userId}/assessmentSessions/{assessmentSessionId}
+       * @allow (all) for the account owner.
+       * @deny (all) for any other user.
+       * @principle Standard user-owned subcollection access.
+       */
+      match /assessmentSessions/{assessmentSessionId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidCreation(userId);
+        allow update: if isExistingOwner(userId) && isOwnerImmutable();
+        allow delete: if isExistingOwner(userId);
+
+        /**
+         * @description Rules for individual responses within an assessment.
+         * @path /users/{userId}/assessmentSessions/{assessmentSessionId}/responses/{assessmentResponseId}
+         * @allow (all) for the account owner.
+         * @principle Denormalized userId allows direct ownership check without get().
+         */
+        match /responses/{assessmentResponseId} {
+          // Note: userId check is possible here because of denormalization in the IR.
+          allow get, list: if isOwner(userId);
+          allow create: if isOwner(userId) && isValidCreation(userId);
+          allow update: if isExistingOwner(userId) && isOwnerImmutable();
+          allow delete: if isExistingOwner(userId);
+        }
+      }
+
+      /**
+       * @description Rules for conversational chat sessions.
+       * @path /users/{userId}/chatSessions/{chatSessionId}
+       * @allow (all) for the account owner.
+       * @principle Path-based ownership for conversational data.
+       */
+      match /chatSessions/{chatSessionId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidCreation(userId);
+        allow update: if isExistingOwner(userId) && isOwnerImmutable();
+        allow delete: if isExistingOwner(userId);
+
+        /**
+         * @description Rules for individual chat messages.
+         * @path /users/{userId}/chatSessions/{chatSessionId}/messages/{chatMessageId}
+         * @allow (all) for the account owner.
+         * @principle Relational integrity via denormalized userId.
+         */
+        match /messages/{chatMessageId} {
+          allow get, list: if isOwner(userId);
+          allow create: if isOwner(userId) && isValidCreation(userId);
+          allow update: if isExistingOwner(userId) && isOwnerImmutable();
+          allow delete: if isExistingOwner(userId);
+        }
+      }
+    }
+
+    /**
+     * @description Rules for the top-level Feedback collection.
+     * @path /feedback/{feedbackId}
+     * @allow (create) if the user sets their own UID as the owner.
+     * @allow (get) if the signed-in user is the one who created the feedback.
+     * @allow (list) for any signed-in user (queries must be filtered by userId in client).
+     * @deny (update, delete) if the user does not own the feedback.
+     * @principle Public creation with owner-specific read/write access.
+     */
+    match /feedback/{feedbackId} {
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn(); // User must filter by userId in their query.
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == resource.data.userId;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+  }
+}
