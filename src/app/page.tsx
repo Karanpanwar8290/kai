@@ -187,16 +187,16 @@ export default function Home() {
     } else {
       setIsFinishingOnboarding(true);
       try {
-        // Ensure user is signed in anonymously if not already
         if (!user) {
           initiateAnonymousSignIn(auth);
         }
 
         const assessmentString = JSON.stringify(formData, null, 2);
-        await assessmentSummaryGenerator({ assessmentResponses: assessmentString });
+        const summary = await assessmentSummaryGenerator({ assessmentResponses: assessmentString });
 
         const finalizedProfile = {
           ...formData,
+          aiSummary: summary,
           medicalConditions: formData.medicalConditions?.split(',').map((s: string) => s.trim()) || [],
           medications: formData.medications?.split(',').map((s: string) => s.trim()) || [],
           allergies: formData.allergies?.split(',').map((s: string) => s.trim()) || [],
@@ -211,10 +211,8 @@ export default function Home() {
           environmentalData: { morningSun: formData.morningSun, workspaceLight: formData.workspaceLight }
         };
 
-        // Local State Update
         updateProfile(finalizedProfile);
 
-        // Firestore Sync (Async)
         if (user) {
           saveHealthProfile(db, user.uid, finalizedProfile);
           saveUserFeedback(db, user.uid, {
@@ -226,6 +224,7 @@ export default function Home() {
         setAppStep('dashboard');
         toast({ title: "Audit Complete", description: "Your clinical profile has been securely synced." });
       } catch (e) {
+        console.error("Onboarding finalization failed:", e);
         updateProfile({ onboardingCompleted: true });
         setAppStep('dashboard');
       } finally {
@@ -242,20 +241,30 @@ export default function Home() {
     addChatMessage('user', msg);
 
     try {
-      await dynamicSafetyDisclaimers({ userMessage: msg });
+      const safetyRes = await dynamicSafetyDisclaimers({ userMessage: msg });
+      
       const chatRes = await personalizedHealthChat({
-        healthProfile: profile,
+        healthProfileString: JSON.stringify(profile),
         chatHistory: chatHistory.map(m => ({ role: m.role, message: m.message })),
         currentMessage: msg
       });
+
       const finalRes = await multilingualCommunication({
         text: chatRes.response,
         languageHint: detectedLang
       });
-      addChatMessage('model', finalRes.response);
+
+      // Integrate safety disclaimer if it's significant
+      let finalOutput = finalRes.response;
+      if (safetyRes.response.length > 50 && !finalOutput.includes(safetyRes.response.substring(0, 20))) {
+        finalOutput = `${safetyRes.response}\n\n${finalOutput}`;
+      }
+
+      addChatMessage('model', finalOutput);
       setDetectedLang(finalRes.detectedLanguage);
     } catch (error) {
-      addChatMessage('model', "I'm having trouble connecting. Let's try again.");
+      console.error("Chat failed:", error);
+      addChatMessage('model', "I encountered an error connecting to my health knowledge base. Please try again.");
     } finally {
       setIsChatProcessing(false);
     }
@@ -283,14 +292,15 @@ export default function Home() {
       setKaiVoiceResponse(result.textResponse);
       setAudioUrl(result.spokenResponse);
     } catch (e) {
-      toast({ title: "Voice Error", variant: "destructive" });
+      console.error("Voice failed:", e);
+      toast({ title: "Voice Error", description: "Unable to process voice request.", variant: "destructive" });
       setIsSpeaking(false);
     }
   };
 
   useEffect(() => {
     if (audioUrl && audioRef.current) {
-      audioRef.current.play();
+      audioRef.current.play().catch(e => console.error("Audio playback failed:", e));
       setIsSpeaking(true);
     }
   }, [audioUrl]);
@@ -509,6 +519,11 @@ export default function Home() {
               <p className="italic text-primary/80 text-xl font-medium leading-relaxed">
                 {voiceTranscript || "Voice synthesis active. Speak naturally..."}
               </p>
+              {kaiVoiceResponse && (
+                <div className="mt-4 p-4 bg-white/50 rounded-2xl text-left text-sm text-muted-foreground">
+                  {kaiVoiceResponse}
+                </div>
+              )}
             </div>
           </Card>
         </TabsContent>

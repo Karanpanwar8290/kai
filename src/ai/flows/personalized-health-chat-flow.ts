@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview A Genkit flow for providing personalized, context-aware health and wellbeing advice via text chat.
@@ -8,7 +7,7 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
 const PersonalizedHealthChatInputSchema = z.object({
-  healthProfile: z.any().describe('The user\'s comprehensive health and wellbeing profile.'),
+  healthProfileString: z.string().describe('A string representation of the user\'s comprehensive health and wellbeing profile.'),
   chatHistory: z.array(z.object({
     role: z.enum(['user', 'model']).describe('The role of the message sender (user or model).'),
     message: z.string().describe('The content of the message.'),
@@ -33,7 +32,7 @@ const personalizedHealthChatPrompt = ai.definePrompt({
   prompt: `You are Kai, an expert health and wellbeing companion. You have access to the user's DEEP health profile.
 
 User Profile:
-{{{JSONserialize healthProfile}}}
+{{{healthProfileString}}}
 
 Conversation History:
 {{#each chatHistory}}
@@ -59,6 +58,9 @@ const personalizedHealthChatFlow = ai.defineFlow(
   },
   async (input) => {
     const { output } = await personalizedHealthChatPrompt(input);
-    return output!;
+    if (!output) {
+      throw new Error('AI failed to generate a response for the personalized health chat.');
+    }
+    return output;
   }
 );
