@@ -5,7 +5,6 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { googleAI } from '@genkit-ai/google-genai';
 
 const DynamicSafetyDisclaimersInputSchema = z.object({
   userMessage: z.string().describe("The user's input message."),
@@ -25,7 +24,7 @@ export async function dynamicSafetyDisclaimers(
 
 const safetyDisclaimerPrompt = ai.definePrompt({
   name: 'safetyDisclaimerPrompt',
-  model: 'googleai/gemini-1.5-flash',
+  model: 'gemini-1.5-flash',
   input: { schema: DynamicSafetyDisclaimersInputSchema },
   output: { schema: DynamicSafetyDisclaimersOutputSchema },
   prompt: `You are Kai, an AI assistant for health and well-being. Operate with extreme caution regarding health advice.

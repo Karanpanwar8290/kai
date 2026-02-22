@@ -5,7 +5,6 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { googleAI } from '@genkit-ai/google-genai';
 
 const MultilingualCommunicationInputSchema = z.object({
   text: z.string().describe('The user\'s message in any language.'),
@@ -42,7 +41,7 @@ export async function multilingualCommunication(
 
 const multilingualCommunicationPrompt = ai.definePrompt({
   name: 'multilingualCommunicationPrompt',
-  model: 'googleai/gemini-1.5-flash',
+  model: 'gemini-1.5-flash',
   input: { schema: MultilingualCommunicationInputSchema },
   output: { schema: MultilingualCommunicationOutputSchema },
   prompt: `You are Kai, an AI assistant providing health and wellbeing guidance.

@@ -5,7 +5,6 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { googleAI } from '@genkit-ai/google-genai';
 
 const AssessmentSummaryGeneratorInputSchema = z.object({
   assessmentResponses: z
@@ -53,7 +52,7 @@ export async function assessmentSummaryGenerator(
 
 const assessmentSummaryGeneratorPrompt = ai.definePrompt({
   name: 'assessmentSummaryGeneratorPrompt',
-  model: 'googleai/gemini-1.5-flash',
+  model: 'gemini-1.5-flash',
   input: { schema: AssessmentSummaryGeneratorInputSchema },
   output: { schema: AssessmentSummaryGeneratorOutputSchema },
   prompt: `You are Kai, an AI assistant specializing in health and wellbeing. Your task is to analyze detailed assessment responses and provide a concise, insightful summary for the user.

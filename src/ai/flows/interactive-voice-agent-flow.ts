@@ -1,11 +1,6 @@
 'use server';
 /**
  * @fileOverview This file implements a Genkit flow for an interactive voice agent named Kai.
- *
- * - interactiveVoiceAgent - A function that handles voice-based interactions with Kai, generating
- *   spoken health and wellbeing guidance personalized by the user's health profile and chosen voice.
- * - InteractiveVoiceAgentInput - The input type for the interactiveVoiceAgent function.
- * - InteractiveVoiceAgentOutput - The return type for the interactiveVoiceAgent function.
  */
 
 import { ai } from '@/ai/genkit';
@@ -36,8 +31,9 @@ export async function interactiveVoiceAgent(input: InteractiveVoiceAgentInput): 
 // --- Prompt Definition ---
 const interactiveVoiceAgentPrompt = ai.definePrompt({
   name: 'interactiveVoiceAgentPrompt',
+  model: 'gemini-1.5-flash',
   input: { schema: InteractiveVoiceAgentInputSchema },
-  output: { schema: z.string() }, // The prompt generates text, TTS converts it to audio
+  output: { schema: z.string() },
   prompt: `You are Kai, an AI health and wellbeing guide. Provide empathetic, helpful, and concise guidance based on the user's input and their health profile.
   Ensure your response is helpful and focuses on general wellbeing, not medical diagnosis.
   
@@ -83,21 +79,13 @@ const interactiveVoiceAgentFlow = ai.defineFlow(
     outputSchema: InteractiveVoiceAgentOutputSchema,
   },
   async (input) => {
-    // Step 1: Get text response from the AI
     const { output: textResponse } = await interactiveVoiceAgentPrompt(input);
     if (!textResponse) {
       throw new Error('AI failed to generate a text response.');
     }
 
-    // Step 2: Determine voice based on input
-    let voiceName: string;
-    if (input.voiceOption === 'male') {
-      voiceName = 'Achernar'; // Example male voice
-    } else {
-      voiceName = 'Algenib'; // Example female voice
-    }
+    let voiceName: string = input.voiceOption === 'male' ? 'Achernar' : 'Algenib';
 
-    // Step 3: Convert text response to speech
     const { media } = await ai.generate({
       model: googleAI.model('gemini-2.5-flash-preview-tts'),
       prompt: textResponse,
@@ -115,7 +103,6 @@ const interactiveVoiceAgentFlow = ai.defineFlow(
       throw new Error('AI failed to generate audio response.');
     }
 
-    // Extract PCM audio and convert to WAV
     const audioBuffer = Buffer.from(
       media.url.substring(media.url.indexOf(',') + 1),
       'base64'

@@ -5,7 +5,6 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { googleAI } from '@genkit-ai/google-genai';
 
 const PersonalizedHealthChatInputSchema = z.object({
   healthProfileString: z.string().describe('A string representation of the user\'s comprehensive health and wellbeing profile.'),
@@ -28,7 +27,7 @@ export async function personalizedHealthChat(input: PersonalizedHealthChatInput)
 
 const personalizedHealthChatPrompt = ai.definePrompt({
   name: 'personalizedHealthChatPrompt',
-  model: 'googleai/gemini-1.5-flash',
+  model: 'gemini-1.5-flash',
   input: { schema: PersonalizedHealthChatInputSchema },
   output: { schema: PersonalizedHealthChatOutputSchema },
   prompt: `You are Kai, an expert health and wellbeing companion. You have access to the user's clinical bio-record.
