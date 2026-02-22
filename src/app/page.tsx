@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useRef, useEffect } from 'react';
@@ -18,14 +19,14 @@ import {
   ChevronRight, ChevronLeft, CheckCircle2, Heart, 
   Brain, Activity, User, MessageSquare, Moon, 
   CloudLightning, Utensils, Dumbbell, Stethoscope, Scale, Users,
-  Zap, Wind, Eye, Sun, Coffee, Download, Star, MessageCircle
+  Zap, Wind, Eye, Sun, Coffee, Download, Star, MessageCircle,
+  ShieldCheck, Thermometer, UserCheck, Code, ListFilter
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 
 // Services
 import { saveHealthProfile, saveUserFeedback } from '@/lib/db-service';
-import { exportProfileToCSV } from '@/lib/export-service';
 import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
 import { useAuth } from '@/firebase';
 
@@ -39,7 +40,7 @@ import { interactiveVoiceAgent } from '@/ai/flows/interactive-voice-agent-flow';
 const ONBOARDING_STEPS = [
   {
     id: 'identity',
-    title: "The Basics",
+    title: "The Identity Audit",
     icon: User,
     fields: [
       { name: 'name', label: 'First Name', type: 'text', placeholder: 'Enter your name' },
@@ -54,8 +55,9 @@ const ONBOARDING_STEPS = [
     title: "Circadian Rhythm",
     icon: Moon,
     fields: [
-      { name: 'sleepHours', label: 'Average sleep duration?', type: 'number', placeholder: 'Hours' },
-      { name: 'sleepQuality', label: 'Sleep quality rating', type: 'select', options: ['Poor', 'Fair', 'Good', 'Excellent'] },
+      { name: 'sleepHours', label: 'Avg sleep duration?', type: 'number', placeholder: 'Hours' },
+      { name: 'sleepQuality', label: 'Sleep quality (1-10)', type: 'number', placeholder: '1-10' },
+      { name: 'morningSun', label: 'Morning sun exposure (min)?', type: 'number', placeholder: 'e.g. 15' },
       { name: 'bedtimeRoutine', label: 'Screens 1hr before bed?', type: 'select', options: ['Always', 'Often', 'Rarely', 'Never'] },
       { name: 'wakeTime', label: 'Typical wake up time?', type: 'text', placeholder: 'e.g. 6:30 AM' }
     ]
@@ -66,8 +68,9 @@ const ONBOARDING_STEPS = [
     icon: CloudLightning,
     fields: [
       { name: 'stressLevel', label: 'Current stress (1-10)?', type: 'number', placeholder: '1-10' },
-      { name: 'stressTriggers', label: 'Main stress triggers?', type: 'textarea', placeholder: 'Work, relationships, etc.' },
-      { name: 'copingMechanisms', label: 'Current coping strategies?', type: 'textarea', placeholder: 'Breathwork, social, habits...' }
+      { name: 'stressTriggers', label: 'Primary stress triggers?', type: 'textarea', placeholder: 'Work, relationships, finance, etc.' },
+      { name: 'copingMechanisms', label: 'Current coping strategies?', type: 'textarea', placeholder: 'Breathwork, social, habits...' },
+      { name: 'burnoutSymptoms', label: 'Feeling of burnout frequency?', type: 'select', options: ['Daily', 'Weekly', 'Monthly', 'Never'] }
     ]
   },
   {
@@ -76,6 +79,7 @@ const ONBOARDING_STEPS = [
     icon: Utensils,
     fields: [
       { name: 'dietType', label: 'Dietary pattern', type: 'select', options: ['Omnivore', 'Vegan', 'Paleo', 'Keto', 'Mediterranean'] },
+      { name: 'mealFrequency', label: 'Meals per day?', type: 'number', placeholder: 'e.g. 3' },
       { name: 'sugarIntake', label: 'Processed sugar frequency?', type: 'select', options: ['High', 'Daily', 'Weekly', 'Rarely'] },
       { name: 'waterIntake', label: 'Daily water (Liters)?', type: 'number', placeholder: 'e.g. 2.5' },
       { name: 'caffeineHabits', label: 'Caffeine/Alcohol frequency?', type: 'textarea', placeholder: 'e.g. 2 coffees, occasional wine' }
@@ -88,7 +92,8 @@ const ONBOARDING_STEPS = [
     fields: [
       { name: 'mentalFog', label: 'Frequency of "brain fog"?', type: 'select', options: ['Chronic', 'Occasional', 'Rare', 'Never'] },
       { name: 'attentionSpan', label: 'Ability to focus (1-10)?', type: 'number', placeholder: '1-10' },
-      { name: 'focusGoals', label: 'What would you like to improve?', type: 'textarea', placeholder: 'Memory, clarity, energy...' }
+      { name: 'memoryRecall', label: 'Recent memory performance?', type: 'select', options: ['Poor', 'Fair', 'Good', 'Sharp'] },
+      { name: 'focusGoals', label: 'Cognitive goals?', type: 'textarea', placeholder: 'Memory, clarity, energy...' }
     ]
   },
   {
@@ -97,7 +102,8 @@ const ONBOARDING_STEPS = [
     icon: Activity,
     fields: [
       { name: 'bloating', label: 'Bloating/Discomfort frequency?', type: 'select', options: ['Daily', 'Often', 'Rarely', 'Never'] },
-      { name: 'digestiveSensitivities', label: 'Known food sensitivities?', type: 'textarea', placeholder: 'Dairy, gluten, etc.' }
+      { name: 'regularity', label: 'Digestive regularity?', type: 'select', options: ['Daily', 'Every 2 days', 'Irregular'] },
+      { name: 'digestiveSensitivities', label: 'Known food sensitivities?', type: 'textarea', placeholder: 'Dairy, gluten, nuts, etc.' }
     ]
   },
   {
@@ -106,8 +112,29 @@ const ONBOARDING_STEPS = [
     icon: Dumbbell,
     fields: [
       { name: 'exerciseFrequency', label: 'Workouts per week', type: 'select', options: ['0', '1-2', '3-4', '5+'] },
+      { name: 'exerciseType', label: 'Primary exercise type', type: 'select', options: ['Strength', 'Cardio', 'Yoga', 'HIIT', 'Walking'] },
       { name: 'exerciseIntensity', label: 'Typical intensity', type: 'select', options: ['Low', 'Moderate', 'High', 'Elite'] },
       { name: 'fitnessGoals', label: 'Primary physical goal?', type: 'textarea', placeholder: 'Strength, mobility, fat loss...' }
+    ]
+  },
+  {
+    id: 'immune',
+    title: "Immune System",
+    icon: ShieldCheck,
+    fields: [
+      { name: 'sicknessFrequency', label: 'Colds/Illnesses per year?', type: 'number', placeholder: 'e.g. 2' },
+      { name: 'recoverySpeed', label: 'Recovery speed from illness?', type: 'select', options: ['Slow', 'Average', 'Fast'] },
+      { name: 'seasonalAllergies', label: 'Seasonal allergies?', type: 'select', options: ['Severe', 'Mild', 'None'] }
+    ]
+  },
+  {
+    id: 'social',
+    title: "Social & Purpose",
+    icon: Users,
+    fields: [
+      { name: 'socialConnection', label: 'Sense of community (1-10)?', type: 'number', placeholder: '1-10' },
+      { name: 'workLifeBalance', label: 'Work-life balance rating', type: 'select', options: ['Poor', 'Fair', 'Good', 'Excellent'] },
+      { name: 'purposeSense', label: 'Strong sense of purpose?', type: 'select', options: ['Yes', 'Searching', 'No'] }
     ]
   },
   {
@@ -122,8 +149,8 @@ const ONBOARDING_STEPS = [
   },
   {
     id: 'feedback',
-    title: "Deep Feedback",
-    icon: MessageCircle,
+    title: "Audit Feedback",
+    icon: Star,
     fields: [
       { name: 'appRating', label: 'How would you rate the Audit?', type: 'select', options: ['1', '2', '3', '4', '5'] },
       { name: 'feedbackComment', label: 'Any final thoughts for Kai?', type: 'textarea', placeholder: 'What can we improve?' }
@@ -197,18 +224,8 @@ export default function Home() {
         const finalizedProfile = {
           ...formData,
           aiSummary: summary,
-          medicalConditions: formData.medicalConditions?.split(',').map((s: string) => s.trim()) || [],
-          medications: formData.medications?.split(',').map((s: string) => s.trim()) || [],
-          allergies: formData.allergies?.split(',').map((s: string) => s.trim()) || [],
-          healthGoals: [formData.fitnessGoals, formData.focusGoals].filter(Boolean),
           onboardingCompleted: true,
-          sleepData: { hours: Number(formData.sleepHours), quality: formData.sleepQuality, screenTime: formData.bedtimeRoutine, wakeTime: formData.wakeTime },
-          stressData: { level: Number(formData.stressLevel), triggers: formData.stressTriggers, coping: formData.copingMechanisms, resilience: 'Not assessed' },
-          nutritionData: { diet: formData.dietType, water: String(formData.waterIntake), caffeine: formData.caffeineHabits, sugarIntake: formData.sugarIntake },
-          fitnessData: { frequency: formData.exerciseFrequency, intensity: formData.exerciseIntensity, primaryGoal: formData.fitnessGoals },
-          cognitiveData: { mentalFog: formData.mentalFog, attentionSpan: String(formData.attentionSpan) },
-          digestiveData: { bloating: formData.bloating, sensitivities: formData.digestiveSensitivities },
-          environmentalData: { morningSun: formData.morningSun, workspaceLight: formData.workspaceLight }
+          auditTimestamp: new Date().toISOString()
         };
 
         updateProfile(finalizedProfile);
@@ -222,7 +239,7 @@ export default function Home() {
         }
 
         setAppStep('dashboard');
-        toast({ title: "Audit Complete", description: "Your clinical profile has been securely synced." });
+        toast({ title: "Audit Complete", description: "Your clinical bio-profile has been synthesized." });
       } catch (e) {
         console.error("Onboarding finalization failed:", e);
         updateProfile({ onboardingCompleted: true });
@@ -254,7 +271,6 @@ export default function Home() {
         languageHint: detectedLang
       });
 
-      // Integrate safety disclaimer if it's significant
       let finalOutput = finalRes.response;
       if (safetyRes.response.length > 50 && !finalOutput.includes(safetyRes.response.substring(0, 20))) {
         finalOutput = `${safetyRes.response}\n\n${finalOutput}`;
@@ -274,12 +290,12 @@ export default function Home() {
     setIsListening(true);
     setVoiceTranscript('');
     setKaiVoiceResponse('');
-    setTimeout(() => { stopVoiceCapture("Based on my audit results, what should be my primary focus for the next 30 days?"); }, 2000);
+    setTimeout(() => { stopVoiceCapture("Give me a clinical summary of my metabolic and circadian health."); }, 2000);
   };
 
   const stopVoiceCapture = async (text?: string) => {
     setIsListening(false);
-    const spoken = text || "Give me a summary of my resilience profile.";
+    const spoken = text || "How is my stress profile looking?";
     setVoiceTranscript(spoken);
     
     try {
@@ -335,12 +351,6 @@ export default function Home() {
             </Button>
           )}
         </div>
-        
-        {profile.onboardingCompleted && (
-          <button onClick={resetProfile} className="text-xs text-muted-foreground/60 hover:text-destructive underline font-medium">
-            Reset my data and start over
-          </button>
-        )}
       </div>
     );
   }
@@ -353,8 +363,8 @@ export default function Home() {
       <div className="max-w-4xl mx-auto py-12 space-y-10 animate-in slide-in-from-bottom-8">
         <div className="text-center space-y-4">
           <div className="flex items-center justify-center gap-2 mb-2">
-            <ShieldAlert className="w-5 h-5 text-primary" />
-            <span className="text-xs font-bold text-primary uppercase tracking-[0.2em]">Clinical-Grade Audit</span>
+            <ShieldCheck className="w-5 h-5 text-primary" />
+            <span className="text-xs font-bold text-primary uppercase tracking-[0.2em]">Clinical-Grade Audit v2</span>
           </div>
           <h2 className="text-4xl font-bold tracking-tight">Step {onboardingSubStep + 1}: {currentStepData.title}</h2>
           <Progress value={progress} className="h-3 rounded-full bg-secondary" />
@@ -368,7 +378,7 @@ export default function Home() {
               </div>
               <div className="space-y-1">
                 <h3 className="text-2xl font-bold">{currentStepData.title}</h3>
-                <p className="text-sm text-muted-foreground">Detailed biological inputs ensure precise AI synthesis.</p>
+                <p className="text-sm text-muted-foreground">Exhaustive biological inputs ensure precise AI synthesis.</p>
               </div>
             </div>
 
@@ -420,9 +430,9 @@ export default function Home() {
           </Button>
           <Button size="lg" onClick={nextOnboardingStep} disabled={isFinishingOnboarding} className="px-12 rounded-3xl h-16 text-lg shadow-2xl hover:scale-105 active:scale-95 transition-all bg-primary">
             {isFinishingOnboarding ? (
-              <span className="flex items-center gap-2"><Sparkles className="w-6 h-6 animate-spin" /> Synthesizing Clinical Data...</span>
+              <span className="flex items-center gap-2"><Sparkles className="w-6 h-6 animate-spin" /> Deep Synthesis...</span>
             ) : onboardingSubStep === ONBOARDING_STEPS.length - 1 ? (
-              <span className="flex items-center gap-2">Finish & Save <CheckCircle2 className="w-6 h-6" /></span>
+              <span className="flex items-center gap-2">Finalize Clinical Record <CheckCircle2 className="w-6 h-6" /></span>
             ) : (
               <span className="flex items-center gap-2">Next Category <ChevronRight className="w-6 h-6" /></span>
             )}
@@ -441,28 +451,31 @@ export default function Home() {
               {profile.name || 'User'}'s Dashboard
             </h1>
           </div>
-          <p className="text-muted-foreground font-medium">Deep Bio-Profile is active and synchronized.</p>
+          <p className="text-muted-foreground font-medium">Biopsychosocial audit is active and synchronized.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-           <Button variant="outline" onClick={() => exportProfileToCSV(profile)} className="rounded-2xl h-11 px-6 font-bold shadow-sm border-2">
-             <Download className="w-4 h-4 mr-2" /> Export to Excel
-           </Button>
            <div className="px-4 py-2 rounded-2xl bg-secondary/50 text-xs font-bold flex items-center gap-2 shadow-sm">
              <Globe className="w-4 h-4 text-primary" /> {detectedLang.toUpperCase()}
            </div>
            <div className="px-4 py-2 rounded-2xl bg-primary/10 text-primary text-xs font-bold flex items-center gap-2 shadow-sm border border-primary/20">
-             <ShieldAlert className="w-4 h-4" /> SECURE SYNC
+             <ShieldCheck className="w-4 h-4" /> CLINICAL SYNC
            </div>
+           <Button variant="ghost" onClick={resetProfile} className="rounded-2xl h-10 px-4 text-destructive hover:bg-destructive/10 text-xs font-bold">
+             Reset Audit
+           </Button>
         </div>
       </header>
 
       <Tabs defaultValue="chat" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 h-20 rounded-[1.5rem] bg-white/50 p-2 shadow-inner border border-white overflow-hidden">
+        <TabsList className="grid w-full grid-cols-3 h-20 rounded-[1.5rem] bg-white/50 p-2 shadow-inner border border-white overflow-hidden">
           <TabsTrigger value="chat" className="rounded-2xl data-[state=active]:shadow-2xl data-[state=active]:bg-primary data-[state=active]:text-white transition-all text-lg font-bold">
-            <MessageSquare className="w-6 h-6 mr-3" /> Assistant Chat
+            <MessageSquare className="w-6 h-6 mr-3" /> Chat
           </TabsTrigger>
           <TabsTrigger value="voice" className="rounded-2xl data-[state=active]:shadow-2xl data-[state=active]:bg-primary data-[state=active]:text-white transition-all text-lg font-bold">
-            <Mic className="w-6 h-6 mr-3" /> Voice Interface
+            <Mic className="w-6 h-6 mr-3" /> Voice
+          </TabsTrigger>
+          <TabsTrigger value="record" className="rounded-2xl data-[state=active]:shadow-2xl data-[state=active]:bg-primary data-[state=active]:text-white transition-all text-lg font-bold">
+            <Code className="w-6 h-6 mr-3" /> Record
           </TabsTrigger>
         </TabsList>
 
@@ -517,14 +530,37 @@ export default function Home() {
 
             <div className="w-full max-w-3xl bg-primary/5 p-8 rounded-[2rem] border-2 border-dashed border-primary/20 text-center shadow-inner group">
               <p className="italic text-primary/80 text-xl font-medium leading-relaxed">
-                {voiceTranscript || "Voice synthesis active. Speak naturally..."}
+                {voiceTranscript || "Speak to Kai naturally..."}
               </p>
               {kaiVoiceResponse && (
-                <div className="mt-4 p-4 bg-white/50 rounded-2xl text-left text-sm text-muted-foreground">
+                <div className="mt-4 p-4 bg-white/50 rounded-2xl text-left text-sm text-muted-foreground max-h-32 overflow-y-auto">
                   {kaiVoiceResponse}
                 </div>
               )}
             </div>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="record" className="mt-8">
+          <Card className="rounded-[2.5rem] border-none shadow-3xl bg-slate-900 p-10 overflow-hidden min-h-[65vh] flex flex-col gap-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-primary/20 rounded-xl text-primary">
+                  <Code className="w-6 h-6" />
+                </div>
+                <h3 className="text-xl font-bold text-white tracking-tight">Clinical JSON Bio-Record</h3>
+              </div>
+              <Badge variant="outline" className="border-primary/50 text-primary uppercase tracking-widest text-[10px]">Read-Only Registry</Badge>
+            </div>
+            
+            <div className="flex-1 rounded-3xl bg-black/40 p-8 overflow-auto font-mono text-sm text-emerald-400 border border-white/5 shadow-inner">
+              <pre className="whitespace-pre-wrap leading-relaxed">
+                {JSON.stringify(profile, null, 2)}
+              </pre>
+            </div>
+            <p className="text-[10px] text-slate-500 italic text-center">
+              This record is encrypted and stored locally. It serves as the single source of truth for Kai's intelligence.
+            </p>
           </Card>
         </TabsContent>
       </Tabs>

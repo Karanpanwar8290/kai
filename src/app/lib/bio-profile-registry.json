@@ -1,0 +1,21 @@
+
+{
+  "auditRegistry": {
+    "version": "2.0.0",
+    "description": "Exhaustive clinical-grade health audit structure covering biopsychosocial markers.",
+    "categories": [
+      "Identity",
+      "Circadian",
+      "Resilience",
+      "Metabolic",
+      "Cognitive",
+      "Digestive",
+      "Movement",
+      "Immune",
+      "Hormonal",
+      "Social",
+      "Clinical",
+      "Feedback"
+    ]
+  }
+}
