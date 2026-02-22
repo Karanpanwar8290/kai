@@ -7,6 +7,8 @@ export type HealthProfile = {
   name?: string;
   age?: number;
   gender?: string;
+  height?: string;
+  weight?: string;
   medicalConditions: string[];
   medications: string[];
   allergies: string[];
@@ -14,6 +16,27 @@ export type HealthProfile = {
   mentalWellbeingNotes?: string;
   healthGoals: string[];
   onboardingCompleted: boolean;
+  // Expanded fields
+  sleepData?: {
+    hours: number;
+    quality: string;
+    screenTime: string;
+  };
+  stressData?: {
+    level: number;
+    triggers: string;
+    coping: string;
+  };
+  nutritionData?: {
+    diet: string;
+    water: string;
+    caffeine: string;
+  };
+  fitnessData?: {
+    frequency: string;
+    intensity: string;
+    sedentaryHours: number;
+  };
 };
 
 export type Message = {
@@ -43,7 +66,6 @@ export function useHealthProfile() {
     if (savedProfile) {
       try {
         const parsed = JSON.parse(savedProfile);
-        // Merge with DEFAULT_PROFILE to ensure all required arrays exist
         setProfile({ ...DEFAULT_PROFILE, ...parsed });
       } catch (e) {
         console.error("Failed to parse profile", e);
