@@ -16,26 +16,45 @@ export type HealthProfile = {
   mentalWellbeingNotes?: string;
   healthGoals: string[];
   onboardingCompleted: boolean;
-  // Expanded fields
+  // Deep Health Audit fields
   sleepData?: {
     hours: number;
     quality: string;
     screenTime: string;
+    wakeTime: string;
   };
   stressData?: {
     level: number;
     triggers: string;
     coping: string;
+    resilience: string;
   };
   nutritionData?: {
     diet: string;
     water: string;
     caffeine: string;
+    sugarIntake: string;
   };
   fitnessData?: {
     frequency: string;
     intensity: string;
     sedentaryHours: number;
+    primaryGoal: string;
+  };
+  cognitiveData?: {
+    mentalFog: string;
+    attentionSpan: string;
+    screenTimeTotal: string;
+  };
+  digestiveData?: {
+    bloating: string;
+    regularity: string;
+    sensitivities: string;
+  };
+  environmentalData?: {
+    morningSun: string;
+    workspaceLight: string;
+    noiseLevels: string;
   };
 };
 
@@ -110,6 +129,13 @@ export function useHealthProfile() {
     localStorage.removeItem('kai_chat_history');
   };
 
+  const resetProfile = () => {
+    setProfile(DEFAULT_PROFILE);
+    localStorage.removeItem('kai_health_profile');
+    localStorage.removeItem('kai_chat_history');
+    setChatHistory([]);
+  };
+
   return {
     profile,
     chatHistory,
@@ -117,5 +143,6 @@ export function useHealthProfile() {
     updateProfile,
     addChatMessage,
     clearChat,
+    resetProfile,
   };
 }
