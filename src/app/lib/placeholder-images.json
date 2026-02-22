@@ -1,0 +1,23 @@
+
+{
+  "placeholderImages": [
+    {
+      "id": "kai-avatar-male",
+      "description": "A professional and friendly male medical assistant avatar.",
+      "imageUrl": "https://picsum.photos/seed/kai-m/400/400",
+      "imageHint": "male doctor"
+    },
+    {
+      "id": "kai-avatar-female",
+      "description": "A professional and friendly female medical assistant avatar.",
+      "imageUrl": "https://picsum.photos/seed/kai-f/400/400",
+      "imageHint": "female doctor"
+    },
+    {
+      "id": "onboarding-hero",
+      "description": "A serene landscape representing mental clarity and wellbeing.",
+      "imageUrl": "https://picsum.photos/seed/wellbeing/1200/800",
+      "imageHint": "serene landscape"
+    }
+  ]
+}
